@@ -1,0 +1,48 @@
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '3.5.8'
+    id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'com.example'
+version = '0.0.1-SNAPSHOT'
+description = 'Mafia-test'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter'
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    // 2. [필수] 코드 간소화 (Getter, Setter, Builder 등)
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+    // 3. [게임 상태 저장] Redis (매우 권장)
+    // 게임방 정보, 생존자 목록, 채팅 로그 등을 메모리에 빠르게 저장하기 위함
+    // MySQL에 넣으면 게임이 느려질 수 있습니다.
+    implementation 'org.springframework.boot:spring-boot-starter-data-redis'
+    // 4. [회원/전적 저장] DB 관련 (MySQL 사용 시)
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    runtimeOnly 'org.mariadb.jdbc:mariadb-java-client'
+    // 5. [유효성 검증] @Valid, @NotNull 등 사용
+    // 채팅 메시지가 비어있는지, 방 제목이 너무 길지 않은지 검사
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    // 6. [보안] Spring Security (선택 사항)
+    // 로그인/회원가입 구현 시 필요하지만, 복잡하면 초반엔 빼셔도 됩니다.
+    // implementation 'org.springframework.boot:spring-boot-starter-security'
+    // 7. [테스트]
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}

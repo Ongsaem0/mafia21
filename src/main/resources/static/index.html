@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>마피아 채팅 테스트</title>
+    <style>
+        body { font-family: sans-serif; padding: 20px; }
+        .container { display: flex; gap: 20px; }
+        .box { border: 1px solid #ccc; padding: 20px; width: 300px; }
+        #chat-log { height: 300px; border: 1px solid #eee; overflow-y: scroll; margin-bottom: 10px; padding: 10px; background: #f9f9f9; }
+        .my-msg { color: blue; text-align: right; }
+        .other-msg { color: black; text-align: left; }
+    </style>
+</head>
+<body>
+
+<h2>🕵️ 마피아 채팅방 (SSE 테스트)</h2>
+
+<div class="container">
+    <!-- 1. 로그인 구역 -->
+    <div class="box">
+        <h3>1. 입장하기</h3>
+        <input type="text" id="roomId" value="room1" placeholder="방 번호">
+        <input type="text" id="userId" placeholder="내 닉네임 (예: user1)">
+        <button onclick="connect()">입장하기 (연결)</button>
+        <p id="status" style="color:red">연결 안됨</p>
+    </div>
+
+    <!-- 2. 채팅 구역 -->
+    <div class="box">
+        <h3>2. 채팅창</h3>
+        <div id="chat-log"></div>
+        <input type="text" id="message" placeholder="메시지 입력" onkeypress="if(event.keyCode==13) sendChat()">
+        <button onclick="sendChat()">전송</button>
+    </div>
+</div>
+
+<script>
+    let eventSource = null; // 듣기 전용 (SSE)
+
+    // 1. [연결] 서버의 SSE 엔드포인트에 귀를 기울임
+    function connect() {
+        const roomId = document.getElementById('roomId').value;
+        const userId = document.getElementById('userId').value;
+
+        if (!userId) { alert("닉네임을 입력하세요!"); return; }
+
+        // SSE 연결 요청 (GET)
+        // 주의: 서버 포트가 8080이라고 가정
+        eventSource = new EventSource(`http://localhost:8080/api/game/room/${roomId}/connect?userId=${userId}`);
+
+        // 연결 성공 시
+        eventSource.onopen = () => {
+            document.getElementById('status').innerText = "🟢 연결됨 (채팅 가능)";
+            document.getElementById('status').style.color = "green";
+            addLog("시스템", "채팅방에 입장했습니다.");
+        };
+
+        // [듣기] 서버가 'chat'이라는 이름으로 보내는 데이터를 받음
+        eventSource.addEventListener('chat', (e) => {
+            const data = JSON.parse(e.data); // JSON 파싱
+            // { roomId: "...", senderId: "...", content: "..." }
+            addLog(data.senderId, data.content);
+        });
+
+        // 에러 발생 시
+        eventSource.onerror = () => {
+            document.getElementById('status').innerText = "🔴 연결 끊김";
+            document.getElementById('status').style.color = "red";
+            eventSource.close();
+        };
+    }
+
+    // 2. [전송] 내가 엔터 치면 서버로 보냄 (POST)
+    function sendChat() {
+        const roomId = document.getElementById('roomId').value;
+        const userId = document.getElementById('userId').value;
+        const msgInput = document.getElementById('message');
+        const content = msgInput.value;
+
+        if (!eventSource || eventSource.readyState === 2) {
+            alert("먼저 입장하기 버튼을 눌러주세요!");
+            return;
+        }
+
+        // AJAX로 전송 (새로고침 없이)
+        fetch(`http://localhost:8080/api/chat/room/${roomId}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                roomId: roomId,
+                senderId: userId, // DTO 필드명과 일치해야 함
+                content: content  // DTO 필드명과 일치해야 함
+            })
+        }).then(res => {
+            if (res.ok) msgInput.value = ''; // 전송 성공하면 입력창 비우기
+        });
+    }
+
+    // 화면에 메시지 추가하는 함수
+    function addLog(sender, msg) {
+        const logBox = document.getElementById('chat-log');
+        const myId = document.getElementById('userId').value;
+
+        const p = document.createElement('p');
+        p.innerText = `${sender}: ${msg}`;
+
+        // 내 메시지면 파란색, 남의 메시지면 검은색
+        if (sender === myId) p.className = 'my-msg';
+        else p.className = 'other-msg';
+
+        logBox.appendChild(p);
+        logBox.scrollTop = logBox.scrollHeight; // 스크롤 자동 내림
+    }
+</script>
+</body>
+</html>
